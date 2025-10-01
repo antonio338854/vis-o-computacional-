@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Visão Gemini Avançada</title>
+    <!-- Carregamento do Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuração da Fonte Inter e cores customizadas (Marco Design) -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f14; /* Fundo muito escuro */
+            color: #e2e8f0;
+        }
+        .main-container {
+            min-height: 95vh;
+            background-color: #1a202c; /* Cor de fundo principal do container */
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        /* Estilos de Mensagem Modernos */
+        .user-message {
+            background-color: #3b82f6; /* Azul Primário */
+            color: white;
+            border-radius: 1.5rem 1.5rem 0.5rem 1.5rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        .gemini-message {
+            background-color: #2d3748; /* Cinza Escuro Suave (Dark Mode Chat) */
+            color: #e2e8f0;
+            border-radius: 1.5rem 1.5rem 1.5rem 0.5rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        /* Sombra Tátil do Botão de Envio */
+        #sendButton {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px #0f7466; /* Sombra Sólida Teal Escura */
+        }
+        #sendButton:hover:not(:disabled) {
+            background-color: #14b8a6; /* Teal mais claro */
+            box-shadow: 0 2px #0f7466;
+            transform: translateY(2px);
+        }
+        #sendButton:disabled {
+            box-shadow: none;
+        }
+        /* Scrollbar (para o chat) */
+        #chatMessages::-webkit-scrollbar {
+            width: 8px;
+        }
+        #chatMessages::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        #chatMessages::-webkit-scrollbar-track {
+            background: #1a202c;
+        }
+
+        /* Classe de Animação para o overlay de processamento */
+        .processing-visible {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        /* Estilo da Câmera (Fundo Dark) */
+        .camera-panel {
+            background-color: #0d1117;
+        }
+    </style>
+</head>
+<body class="p-0 sm:p-6 lg:p-10">
+
+    <!-- Container Principal Responsivo -->
+    <div class="main-container max-w-7xl mx-auto rounded-3xl overflow-hidden flex flex-col lg:flex-row border border-gray-700">
+
+        <!-- Painel Esquerdo: Câmera e Detecção (Dark Mode) -->
+        <div class="lg:w-7/12 flex flex-col p-6 lg:p-8 camera-panel text-white relative">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-2xl font-extrabold text-teal-400">
+                    <svg class="h-6 w-6 inline-block mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.552-4.552a1 1 0 011.414 0l.548.548a1 1 0 010 1.414l-4.552 4.552M15 10l-4.552 4.552a1 1 0 01-1.414 0l-.548-.548a1 1 0 010-1.414l4.552-4.552M15 10A2.25 2.25 0 0110 15m4.552-4.552L10 15m0 0l-4.552 4.552a1 1 0 01-1.414 0l-.548-.548a1 1 0 010-1.414l4.552-4.552" />
+                    </svg>
+                    Visão Computacional
+                </h1>
+                
+                <!-- Botão de Configurações -->
+                <button id="settingsButton" class="p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors shadow-lg" title="Configurações do System Prompt">
+                    <svg class="h-6 w-6 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.82 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.82 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.82-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.82-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Contêiner do Vídeo e Detecção -->
+            <div class="flex flex-col md:flex-row gap-4 flex-grow">
+                
+                <!-- Contêiner do Vídeo -->
+                <div class="relative w-full md:w-2/3 aspect-video rounded-2xl overflow-hidden border-4 border-teal-500 shadow-xl shadow-teal-900/50">
+                    <video id="videoElement" autoplay playsinline muted class="w-full h-full object-cover transform scale-x-[-1]"></video>
+                    
+                    <!-- Overlay de Status (Processando) -->
+                    <div id="processingOverlay" class="absolute inset-0 bg-black bg-opacity-80 flex flex-col items-center justify-center transition-opacity duration-300 opacity-0 pointer-events-none">
+                        <svg class="animate-spin h-10 w-10 text-teal-400 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <p class="text-white font-semibold text-lg">Capturando e Analisando...</p>
+                    </div>
+                </div>
+
+                <!-- Painel de Detecção Simulado (Setas Vermelhas) -->
+                <div class="w-full md:w-1/3 p-4 bg-gray-800 rounded-xl shadow-inner border border-gray-700">
+                    <div class="flex items-center mb-3">
+                        <svg class="h-5 w-5 text-red-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.828 0l-4.243-4.243m10.887-11.887L13.414 3.1a1.998 1.998 0 00-2.828 0l-4.243 4.243" />
+                        </svg>
+                        <h3 class="text-lg font-bold text-red-400">Objetos Detectados</h3>
+                    </div>
+                    
+                    <label class="inline-flex items-center mb-4 cursor-pointer">
+                        <input type="checkbox" id="detectionModeToggle" class="sr-only peer">
+                        <div class="relative w-11 h-6 bg-gray-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-teal-300/50 rounded-full peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
+                        <span class="ms-3 text-sm font-medium text-gray-300">Modo de Detecção Ativo</span>
+                    </label>
+
+                    <ul id="detectedObjectsList" class="space-y-2 text-sm">
+                        <li class="text-gray-400">Use o "Modo de Detecção" para listar os objetos principais na cena.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Canvas Escondido -->
+            <canvas id="canvasElement" style="display:none;"></canvas>
+
+            <!-- Mensagens de Status (Erro da Câmera) -->
+            <div id="statusMessage" class="mt-4 p-3 bg-red-800 text-white font-medium rounded-lg shadow-md hidden"></div>
+        </div>
+
+        <!-- Painel Direito: Chat (Dark Mode) -->
+        <div class="lg:w-5/12 flex flex-col h-[60vh] lg:h-auto bg-gray-900 p-6 lg:p-8">
+            <h2 class="text-2xl font-bold mb-4 text-center text-sky-400 border-b pb-2 border-gray-700">
+                <svg class="h-6 w-6 inline-block mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 4v-4z" />
+                </svg>
+                Chat Interativo Gemini
+            </h2>
+            
+            <!-- Área de Mensagens do Chat -->
+            <div id="chatMessages" class="flex-grow overflow-y-auto space-y-5 p-2 mb-4 rounded-xl border border-gray-800 bg-gray-900">
+                <!-- Mensagem de Boas-vindas -->
+                <div class="flex justify-start">
+                    <div class="gemini-message p-4 max-w-xs sm:max-w-md text-sm shadow-xl">
+                        <span class="font-bold text-teal-400">Assistente Gemini:</span> Olá! Sou seu assistente de visão avançado. Permita o acesso à câmera e comece a analisar o mundo ao seu redor!
+                    </div>
+                </div>
+            </div>
+
+            <!-- Formulário de Entrada do Chat (Design Moderno) -->
+            <form id="chatForm" class="flex space-x-3 mt-4">
+                <input type="text" id="promptInput" placeholder="Descreva o que deseja analisar ou pergunte sobre a cena..." required
+                       class="flex-grow p-3 border-2 border-gray-700 bg-gray-800 text-white rounded-full focus:ring-4 focus:ring-sky-500 focus:border-sky-500 transition-all shadow-inner placeholder:text-gray-400"
+                       autocomplete="off" disabled>
+                
+                <button type="submit" id="sendButton" 
+                        class="px-5 py-3 rounded-full bg-teal-600 text-white font-extrabold flex items-center justify-center disabled:bg-gray-700 disabled:text-gray-500 transition-all" 
+                        disabled>
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
+                    <svg id="loadingSpinner" class="animate-spin h-5 w-5 text-white ml-2 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal de Configurações (System Prompt) -->
+    <div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-75 hidden items-center justify-center z-50 p-4">
+        <div class="bg-gray-800 rounded-xl p-8 w-full max-w-lg shadow-2xl border border-gray-700 transform transition-all">
+            <h3 class="text-2xl font-bold mb-4 text-teal-400 border-b pb-2 border-gray-700">⚙️ Configurações do Gemini</h3>
+            <p class="text-gray-400 mb-4 text-sm">Defina a instrução principal (System Prompt) que guia o comportamento do Gemini. Isso o define como um assistente de visão.</p>
+            
+            <label for="systemPromptTextarea" class="block text-sm font-medium mb-2 text-white">System Prompt Atual:</label>
+            <textarea id="systemPromptTextarea" rows="6" 
+                      class="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-teal-500 focus:border-teal-500 transition-colors shadow-inner" 
+                      placeholder="Ex: Você é um assistente de visão computacional de alta performance..."></textarea>
+                      
+            <div class="flex justify-end space-x-3 mt-6">
+                <button id="closeSettingsButton" class="px-5 py-2 bg-gray-600 text-white font-semibold rounded-full hover:bg-gray-500 transition-colors shadow-md">
+                    Fechar
+                </button>
+                <button id="saveSettingsButton" class="px-5 py-2 bg-teal-600 text-white font-semibold rounded-full hover:bg-teal-500 transition-colors shadow-md">
+                    Salvar Prompt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts do Firebase e Lógica Principal -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Inicialização do Firebase (Necessário para o ambiente)
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, db, auth;
+
+        try {
+            if (Object.keys(firebaseConfig).length > 0) {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('error');
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (!user) {
+                        if (initialAuthToken) {
+                            await signInWithCustomToken(auth, initialAuthToken);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    }
+                });
+            } else {
+                console.warn("Firebase configuration not found.");
+            }
+        } catch (error) {
+            console.error("Erro na inicialização do Firebase:", error);
+        }
+    </script>
+
+    <script>
+        // Variáveis Globais DOM
+        const videoElement = document.getElementById('videoElement');
+        const canvasElement = document.getElementById('canvasElement');
+        const chatMessages = document.getElementById('chatMessages');
+        const promptInput = document.getElementById('promptInput');
+        const chatForm = document.getElementById('chatForm');
+        const sendButton = document.getElementById('sendButton');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const statusMessage = document.getElementById('statusMessage');
+        const processingOverlay = document.getElementById('processingOverlay');
+        const settingsModal = document.getElementById('settingsModal');
+        const settingsButton = document.getElementById('settingsButton');
+        const closeSettingsButton = document.getElementById('closeSettingsButton');
+        const saveSettingsButton = document.getElementById('saveSettingsButton');
+        const systemPromptTextarea = document.getElementById('systemPromptTextarea');
+        const detectionModeToggle = document.getElementById('detectionModeToggle');
+        const detectedObjectsList = document.getElementById('detectedObjectsList');
+
+        // CHAVE DE API ATUALIZADA (FORNECIDA PELO USUÁRIO)
+        const apiKey = "AIzaSyBwM1HCENxq_WiK2M-Ylmeh5sOD41LYaT4"; 
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+        let isProcessing = false;
+        
+        // System Prompt Padrão (Fallback)
+        const DEFAULT_SYSTEM_PROMPT = "Você é um assistente de visão computacional de alta performance. Analise a imagem e responda à pergunta do usuário de forma concisa, útil e sempre em Português. Seja direto na análise do que está sendo visto.";
+        
+        // System Prompt para Modo de Detecção
+        const DETECTION_SYSTEM_PROMPT = "Seu único trabalho é identificar os 5 objetos principais visíveis na imagem. Responda APENAS com uma lista numerada, onde cada item descreve o objeto e sua posição geral (Ex: '1. Monitor (Centro Superior)', '2. Caneta (Canto Inferior Direito)'). Não adicione saudações ou texto extra.";
+
+
+        /** Lógica de Configurações (System Prompt) */
+
+        // Carrega o System Prompt salvo ou usa o padrão
+        function loadSystemPrompt() {
+            const savedPrompt = localStorage.getItem('geminiSystemPrompt');
+            return savedPrompt || DEFAULT_SYSTEM_PROMPT;
+        }
+
+        // Salva o System Prompt no localStorage
+        function saveSystemPrompt() {
+            const newPrompt = systemPromptTextarea.value.trim();
+            if (newPrompt) {
+                localStorage.setItem('geminiSystemPrompt', newPrompt);
+                addSystemMessage("System Prompt salvo com sucesso!", 'success');
+            } else {
+                localStorage.setItem('geminiSystemPrompt', DEFAULT_SYSTEM_PROMPT);
+                addSystemMessage("System Prompt redefinido para o padrão.", 'info');
+            }
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        }
+        
+        // Abre o modal de configurações
+        settingsButton.addEventListener('click', () => {
+            systemPromptTextarea.value = loadSystemPrompt();
+            settingsModal.classList.remove('hidden');
+            settingsModal.classList.add('flex');
+        });
+
+        // Fecha o modal de configurações
+        closeSettingsButton.addEventListener('click', () => {
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        });
+
+        // Salva as configurações
+        saveSettingsButton.addEventListener('click', saveSystemPrompt);
+
+
+        /** Lógica da Câmera e UI */
+
+        // 1. Inicializa o fluxo de vídeo da câmera
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                videoElement.srcObject = stream;
+
+                videoElement.onloadedmetadata = () => {
+                    videoElement.play();
+                    promptInput.disabled = false;
+                    sendButton.disabled = false;
+                    statusMessage.classList.add('hidden');
+                    addSystemMessage("Câmera conectada. Pronto para visão avançada!", 'success');
+                };
+            } catch (err) {
+                console.error("Erro ao acessar a câmera:", err);
+                const msg = "ERRO CRÍTICO: Não foi possível acessar a câmera. Chat de visão desativado.";
+                statusMessage.textContent = msg;
+                statusMessage.classList.remove('hidden');
+                addSystemMessage(msg, 'error');
+                promptInput.disabled = true;
+                sendButton.disabled = true;
+            }
+        }
+
+        // 2. Converte o frame atual do vídeo em uma string Base64
+        function captureFrameToBase64() {
+            const video = videoElement;
+            const canvas = canvasElement;
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Reduzindo a qualidade para menor payload/latência
+            return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+        }
+
+        // 
